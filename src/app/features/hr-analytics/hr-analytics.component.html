@@ -1,0 +1,665 @@
+<section class="analytics-page">
+    <header class="page-heading">
+        <div>
+            <h1>HR Analytics</h1>
+            <p>Cơ cấu nhân sự, chấm công và nghỉ phép</p>
+        </div>
+
+        <button *ngIf="activeTab === 'overview'" type="button" class="btn-primary" [disabled]="isLoading"
+            (click)="loadDashboard()">
+            {{ isLoading ? 'Đang tải...' : 'Tải lại tổng quan' }}
+        </button>
+    </header>
+
+    <nav *ngIf="demoEnabled" class="analytics-tabs" aria-label="Nội dung Analytics">
+        <button type="button" [class.active]="activeTab === 'overview'" [attr.aria-pressed]="activeTab === 'overview'"
+            (click)="selectTab('overview')">
+            Phân tích nhân sự
+        </button>
+
+        <button type="button" [class.active]="activeTab === 'ibm'" [attr.aria-pressed]="activeTab === 'ibm'"
+            (click)="selectTab('ibm')">
+            Thống kê IBM
+        </button>
+
+        <button type="button" [class.active]="activeTab === 'risks'" [attr.aria-pressed]="activeTab === 'risks'"
+            (click)="selectTab('risks')">
+            Dự báo demo
+        </button>
+
+        <button type="button" [class.active]="activeTab === 'models'" [attr.aria-pressed]="activeTab === 'models'"
+            (click)="selectTab('models')">
+            Đánh giá mô hình
+        </button>
+    </nav>
+
+    <!-- DỮ LIỆU HRM -->
+    <ng-container *ngIf="activeTab === 'overview'">
+        <div class="filter-row hrm-filters">
+            <label>
+                <span>Khoảng thời gian của biểu đồ</span>
+                <select [ngModel]="months" (ngModelChange)="months = $event; loadDashboard()" [disabled]="isLoading">
+                    <option [ngValue]="3">3 tháng</option>
+                    <option [ngValue]="6">6 tháng</option>
+                    <option [ngValue]="12">12 tháng</option>
+                </select>
+            </label>
+        </div>
+
+        <div *ngIf="isLoading" class="status-box" role="status">
+            Đang tải dữ liệu HRM...
+        </div>
+
+        <div *ngIf="errorMessage" class="error-box" role="alert">
+            {{ errorMessage }}
+        </div>
+
+        <ng-container *ngIf="hrm as data">
+            <div class="dataset-notice">
+                {{
+                data.dataSource === 'hrm-demo'
+                ? 'Nguồn dữ liệu HRM mô phỏng'
+                : 'Nguồn dữ liệu HRM'
+                }}
+                ·
+                {{
+                data.scope === 'department'
+                ? 'Phòng ban của bạn'
+                : 'Toàn công ty'
+                }}
+            </div>
+
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <span>Tổng hồ sơ nhân viên</span>
+                    <strong>
+                        {{ data.summary.employeeRecords | number }}
+                    </strong>
+                </article>
+
+                <article class="stat-card">
+                    <span>Đang làm việc</span>
+                    <strong>
+                        {{ data.summary.activeEmployees | number }}
+                    </strong>
+                </article>
+
+                <article class="stat-card">
+                    <span>Phòng ban có nhân viên</span>
+                    <strong>
+                        {{ data.summary.departmentsWithEmployees | number }}
+                    </strong>
+                </article>
+
+                <article class="stat-card">
+                    <span>Đơn nghỉ phép chờ duyệt</span>
+                    <strong>
+                        {{ data.summary.pendingLeaveRequests | number }}
+                    </strong>
+                </article>
+            </div>
+
+            <div class="analysis-grid">
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h2>Nhân viên theo phòng ban</h2>
+                    </div>
+
+                    <ng-container *ngTemplateOutlet="
+                            populationBars;
+                            context: {
+                                $implicit: data.departments,
+                                total: data.summary.employeeRecords
+                            }
+                        "></ng-container>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h2>Nhân viên theo trạng thái</h2>
+                    </div>
+
+                    <ng-container *ngTemplateOutlet="
+                            populationBars;
+                            context: {
+                                $implicit: data.statuses,
+                                total: data.summary.employeeRecords
+                            }
+                        "></ng-container>
+                </article>
+            </div>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <h2>Xu hướng theo tháng</h2>
+                    <p>
+                        Tháng hiện tại tính đến hôm nay.
+                        Đơn nghỉ phép được tính theo ngày bắt đầu nghỉ.
+                    </p>
+                </div>
+
+                <div class="filter-row">
+                    <label>
+                        <span>Chỉ số trên biểu đồ</span>
+                        <select [(ngModel)]="trendMetric">
+                            <option *ngFor="let metric of trendMetrics" [ngValue]="metric.value">
+                                {{ metric.label }}
+                            </option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="trend-chart">
+                    <div *ngFor="let entry of data.months" class="chart-row">
+                        <div class="chart-label">
+                            <span>{{ monthLabel(entry) }}</span>
+                            <strong>
+                                {{ entry[trendMetric] | number }}
+                            </strong>
+                        </div>
+
+                        <div class="bar-track" aria-hidden="true">
+                            <div class="bar-fill" [style.width.%]="
+                                    populationPercent(
+                                        entry[trendMetric],
+                                        trendMaximum
+                                    )
+                                "></div>
+                        </div>
+                    </div>
+                </div>
+
+                <details>
+                    <summary>Xem số liệu theo tháng</summary>
+
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Tháng</th>
+                                    <th scope="col">Nhân viên vào làm</th>
+                                    <th scope="col">Lượt chấm công</th>
+                                    <th scope="col">Lượt đi trễ</th>
+                                    <th scope="col">
+                                        Đơn nghỉ phép đã duyệt
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <tr *ngFor="let entry of data.months">
+                                    <th scope="row">
+                                        {{ monthLabel(entry) }}
+                                    </th>
+                                    <td>{{ entry.hires | number }}</td>
+                                    <td>
+                                        {{ entry.attendanceEntries | number }}
+                                    </td>
+                                    <td>
+                                        {{ entry.lateEntries | number }}
+                                    </td>
+                                    <td>
+                                        {{
+                                        entry.approvedLeaveRequests
+                                        | number
+                                        }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </article>
+        </ng-container>
+    </ng-container>
+
+    <ng-template #populationBars let-rows let-total="total">
+        <p *ngIf="rows.length === 0" class="source-line">
+            Chưa có hồ sơ nhân viên.
+        </p>
+
+        <div *ngFor="let row of rows" class="chart-row">
+            <div class="chart-label">
+                <span>{{ row.label }}</span>
+                <strong>{{ row.count | number }}</strong>
+            </div>
+
+            <div class="bar-track" aria-hidden="true">
+                <div class="bar-fill" [style.width.%]="populationPercent(row.count, total)"></div>
+            </div>
+        </div>
+    </ng-template>
+
+    <!-- DỮ LIỆU IBM -->
+    <div *ngIf="activeTab !== 'overview'" class="dataset-notice">
+        Nguồn dữ liệu nhân sự mô phỏng IBM.
+        Điểm dự báo dùng để thử nghiệm mô hình.
+    </div>
+
+    <ng-container *ngIf="activeTab === 'ibm' || activeTab === 'models'">
+        <div *ngIf="demoLoading[activeTab]" class="status-box" role="status">
+            Đang tải dữ liệu IBM...
+        </div>
+
+        <div *ngIf="demoErrors[activeTab]" class="error-box" role="alert">
+            {{ demoErrors[activeTab] }}
+            <button type="button" (click)="loadDemoTab()">
+                Thử lại
+            </button>
+        </div>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'ibm'">
+        <ng-container *ngIf="overview as data">
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <span>Tổng bản ghi</span>
+                    <strong>
+                        {{ data.summary.total_records | number }}
+                    </strong>
+                    <small>Toàn bộ dataset</small>
+                </article>
+
+                <article class="stat-card">
+                    <span>Bản ghi nghỉ việc</span>
+                    <strong>
+                        {{ data.summary.attrition_count | number }}
+                    </strong>
+                    <small>Nhãn Attrition = Yes</small>
+                </article>
+
+                <article class="stat-card">
+                    <span>Tỷ lệ nghỉ việc</span>
+                    <strong>
+                        {{ data.summary.attrition_rate | percent:'1.2-2' }}
+                    </strong>
+                    <small>Tỷ lệ nhãn trong dataset</small>
+                </article>
+
+                <article class="stat-card">
+                    <span>Thâm niên trung bình</span>
+                    <strong>
+                        {{
+                        data.summary.average_years_at_company
+                        | number:'1.2-2'
+                        }}
+                    </strong>
+                    <small>Năm làm việc tại công ty</small>
+                </article>
+            </div>
+
+            <div class="analysis-grid">
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h2>Nghỉ việc theo phòng ban</h2>
+                        <p>Tỷ lệ tính trong từng phòng ban</p>
+                    </div>
+
+                    <div *ngFor="let row of data.by_department" class="chart-row">
+                        <div class="chart-label">
+                            <span>{{ departmentLabel(row.department) }}</span>
+                            <strong>
+                                {{ row.attrition_rate | percent:'1.2-2' }}
+                            </strong>
+                        </div>
+
+                        <div class="bar-track" aria-hidden="true">
+                            <div class="bar-fill" [style.width.%]="row.attrition_rate * 100"></div>
+                        </div>
+
+                        <small>
+                            {{ row.attrition_count }} nghỉ việc /
+                            {{ row.employee_count }} bản ghi
+                        </small>
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h2>Làm thêm và nghỉ việc</h2>
+                        <p>Thống kê mô tả theo nhóm làm thêm</p>
+                    </div>
+
+                    <div *ngFor="let row of data.by_overtime" class="chart-row">
+                        <div class="chart-label">
+                            <span>
+                                {{
+                                row.overtime === 'Yes'
+                                ? 'Có làm thêm'
+                                : 'Không làm thêm'
+                                }}
+                            </span>
+                            <strong>
+                                {{ row.attrition_rate | percent:'1.2-2' }}
+                            </strong>
+                        </div>
+
+                        <div class="bar-track" aria-hidden="true">
+                            <div class="bar-fill" [style.width.%]="row.attrition_rate * 100"></div>
+                        </div>
+
+                        <small>
+                            {{ row.attrition_count }} nghỉ việc /
+                            {{ row.employee_count }} bản ghi
+                        </small>
+                    </div>
+                </article>
+            </div>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <h2>Chi tiết phòng ban</h2>
+                    <p>Thu nhập giữ nguyên đơn vị dataset</p>
+                </div>
+
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Phòng ban</th>
+                                <th scope="col">Số bản ghi</th>
+                                <th scope="col">Nghỉ việc</th>
+                                <th scope="col">Tỷ lệ nghỉ việc</th>
+                                <th scope="col">Thu nhập tháng TB</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr *ngFor="let row of data.by_department">
+                                <td>
+                                    {{ departmentLabel(row.department) }}
+                                </td>
+                                <td>{{ row.employee_count | number }}</td>
+                                <td>{{ row.attrition_count | number }}</td>
+                                <td>
+                                    {{ row.attrition_rate | percent:'1.2-2' }}
+                                </td>
+                                <td>
+                                    {{
+                                    row.average_monthly_income
+                                    | number:'1.2-2'
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="source-line">
+                    Nguồn
+                    <a [href]="data.source" target="_blank" rel="noopener noreferrer">
+                        IBM HR Analytics trên Kaggle
+                    </a>
+                </p>
+            </article>
+        </ng-container>
+    </ng-container>
+
+    <!-- DỰ BÁO DEMO -->
+    <ng-container *ngIf="activeTab === 'risks'">
+        <article class="panel">
+            <div class="panel-heading">
+                <h2>Danh sách điểm rủi ro demo</h2>
+                <p>
+                    Bản ghi validation có Attrition = No.
+                    Nhãn dự đoán chưa xác định thời hạn nghỉ việc.
+                </p>
+            </div>
+
+            <div class="filter-row">
+                <label>
+                    <span>Phòng ban</span>
+                    <select [(ngModel)]="selectedDepartment" [disabled]="isRiskLoading">
+                        <option value="">Tất cả phòng ban</option>
+                        <option *ngFor="let department of departments" [value]="department">
+                            {{ departmentLabel(department) }}
+                        </option>
+                    </select>
+                </label>
+
+                <label>
+                    <span>Kết quả dự đoán</span>
+                    <select [(ngModel)]="selectedPrediction" [disabled]="isRiskLoading">
+                        <option value="">Tất cả</option>
+                        <option value="1">Đạt hoặc vượt ngưỡng</option>
+                        <option value="0">Dưới ngưỡng</option>
+                    </select>
+                </label>
+
+                <button type="button" class="btn-primary" [disabled]="isRiskLoading" (click)="applyRiskFilters()">
+                    Áp dụng / Tải lại
+                </button>
+            </div>
+
+            <div *ngIf="isRiskLoading" class="status-box" role="status">
+                Đang tải danh sách...
+            </div>
+
+            <div *ngIf="riskErrorMessage" class="error-box" role="alert">
+                {{ riskErrorMessage }}
+            </div>
+
+            <ng-container *ngIf="risks as result">
+                <div class="result-summary">
+                    <span>{{ result.total }} bản ghi sau bộ lọc</span>
+                    <span>
+                        {{ result.flagged_count }} bản ghi đạt hoặc vượt
+                        ngưỡng {{ result.threshold | number:'1.2-2' }}
+                    </span>
+                </div>
+
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">ID demo</th>
+                                <th scope="col">Phòng ban</th>
+                                <th scope="col">Chức danh</th>
+                                <th scope="col">Thâm niên</th>
+                                <th scope="col">Làm thêm</th>
+                                <th scope="col">Điểm mô hình (0–1)</th>
+                                <th scope="col">So với ngưỡng</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr *ngFor="let item of result.items">
+                                <td>{{ item.demo_record_id }}</td>
+                                <td>
+                                    {{ departmentLabel(item.department) }}
+                                </td>
+                                <td>{{ item.job_role }}</td>
+                                <td>{{ item.years_at_company }} năm</td>
+                                <td>
+                                    {{ item.overtime === 'Yes' ? 'Có' : 'Không' }}
+                                </td>
+                                <td>
+                                    {{ item.attrition_score | number:'1.4-4' }}
+                                </td>
+                                <td>
+                                    <span class="prediction-badge" [class.flagged]="
+                                            item.predicted_attrition === 1
+                                        ">
+                                        {{
+                                        item.predicted_attrition === 1
+                                        ? 'Đạt / vượt'
+                                        : 'Dưới'
+                                        }}
+                                    </span>
+                                </td>
+                            </tr>
+
+                            <tr *ngIf="result.items.length === 0">
+                                <td colspan="7" class="empty-cell">
+                                    Không có bản ghi trong trang này.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div *ngIf="result.total_pages > 0" class="pagination">
+                    <button type="button" [disabled]="isRiskLoading || page <= 1" (click)="previousPage()">
+                        Trang trước
+                    </button>
+
+                    <span>Trang {{ page }} / {{ result.total_pages }}</span>
+
+                    <button type="button" [disabled]="
+                            isRiskLoading || page >= result.total_pages
+                        " (click)="nextPage()">
+                        Trang sau
+                    </button>
+                </div>
+            </ng-container>
+        </article>
+    </ng-container>
+
+    <!-- ĐÁNH GIÁ MÔ HÌNH -->
+    <ng-container *ngIf="activeTab === 'models'">
+        <ng-container *ngIf="metrics as data">
+            <article class="panel">
+                <div class="panel-heading">
+                    <h2>So sánh mô hình trên validation</h2>
+                    <p>
+                        Chọn theo F1 cao nhất, nếu bằng nhau xét ROC-AUC.
+                        Ngưỡng phân loại
+                        {{ data.threshold | number:'1.2-2' }}.
+                    </p>
+                </div>
+
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Mô hình</th>
+                                <th scope="col">Precision</th>
+                                <th scope="col">Recall</th>
+                                <th scope="col">F1</th>
+                                <th scope="col">ROC-AUC</th>
+                                <th scope="col">Average Precision</th>
+                                <th scope="col">Accuracy</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr *ngFor="let row of data.validation_comparison" [class.selected-model]="
+                                    row.model === data.selected_model
+                                ">
+                                <td>
+                                    {{ modelLabel(row.model) }}
+                                    <small *ngIf="row.model === data.selected_model" class="selected-label">
+                                        Được chọn
+                                    </small>
+                                </td>
+                                <td>{{ row.precision | number:'1.4-4' }}</td>
+                                <td>{{ row.recall | number:'1.4-4' }}</td>
+                                <td>{{ row.f1 | number:'1.4-4' }}</td>
+                                <td>{{ row.roc_auc | number:'1.4-4' }}</td>
+                                <td>
+                                    {{ row.average_precision | number:'1.4-4' }}
+                                </td>
+                                <td>{{ row.accuracy | number:'1.4-4' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <h2>
+                        Kết quả test của
+                        {{ modelLabel(data.selected_model) }}
+                    </h2>
+                    <p>
+                        {{ data.selected_model_test.test_rows }} bản ghi.
+                        Đánh giá mô hình đã chọn tại ngưỡng
+                        {{ data.threshold | number:'1.2-2' }}.
+                    </p>
+                </div>
+
+                <div class="stats-grid">
+                    <article class="stat-card">
+                        <span>Precision</span>
+                        <strong>
+                            {{
+                            data.selected_model_test.precision
+                            | percent:'1.2-2'
+                            }}
+                        </strong>
+                        <small>Tỷ lệ đúng trong các cảnh báo</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Recall</span>
+                        <strong>
+                            {{
+                            data.selected_model_test.recall
+                            | percent:'1.2-2'
+                            }}
+                        </strong>
+                        <small>Tỷ lệ phát hiện nhãn nghỉ việc</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>F1</span>
+                        <strong>
+                            {{ data.selected_model_test.f1 | number:'1.4-4' }}
+                        </strong>
+                        <small>Trung bình điều hòa Precision và Recall</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>ROC-AUC</span>
+                        <strong>
+                            {{
+                            data.selected_model_test.roc_auc
+                            | number:'1.4-4'
+                            }}
+                        </strong>
+                        <small>Đánh giá thứ hạng điểm dự đoán</small>
+                    </article>
+                </div>
+
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Nhãn trong dataset</th>
+                                <th scope="col">Dự đoán không nghỉ</th>
+                                <th scope="col">Dự đoán nghỉ</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <th scope="row">Không nghỉ việc</th>
+                                <td>
+                                    {{ data.selected_model_test.tn }} (TN)
+                                </td>
+                                <td>
+                                    {{ data.selected_model_test.fp }} (FP)
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Nghỉ việc</th>
+                                <td>
+                                    {{ data.selected_model_test.fn }} (FN)
+                                </td>
+                                <td>
+                                    {{ data.selected_model_test.tp }} (TP)
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="model-note">
+                    Kết quả thử nghiệm trên dữ liệu mô phỏng IBM.
+                    Cần đánh giá thêm trước khi áp dụng vào dữ liệu HRM.
+                </p>
+            </article>
+        </ng-container>
+    </ng-container>
+</section>

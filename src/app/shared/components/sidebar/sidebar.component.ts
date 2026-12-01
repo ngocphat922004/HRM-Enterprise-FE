@@ -129,6 +129,12 @@ export class SidebarComponent {
                 exact: false,
             },
             {
+                label: 'HR Analytics',
+                icon: 'report',
+                route: '/hr-analytics',
+                exact: false,
+            },
+            {
                 label: 'Báo cáo',
                 icon: 'report',
                 route: '/reports',

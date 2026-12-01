@@ -1,5 +1,5 @@
 export const environment = {
     production: false,
     useMockApi: false,
-    apiBaseUrl: 'https://qlns-uit.runasp.net',
+    apiBaseUrl: 'http://localhost:5049',
 } as const;
