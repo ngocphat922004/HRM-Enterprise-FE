@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 
@@ -21,10 +21,12 @@ export class HrAnalyticsService {
     private readonly hrmApiUrl =
         `${environment.apiBaseUrl}/api/hrm-analytics`;
 
-    private readonly apiUrl =
-        'http://127.0.0.1:8000/api/hr-analytics';
+    private readonly pythonBaseUrl =
+        environment.pythonApiBaseUrl.trim().replace(/\/+$/, '');
 
-    getHrmOverview(months: number = 6): Observable<HrmAnalyticsOverview> {
+    getHrmOverview(
+        months: number = 6,
+    ): Observable<HrmAnalyticsOverview> {
         const params = new HttpParams()
             .set('months', String(months));
 
@@ -35,15 +37,11 @@ export class HrAnalyticsService {
     }
 
     getOverview(): Observable<HrOverview> {
-        return this.http.get<HrOverview>(
-            `${this.apiUrl}/overview`,
-        );
+        return this.getPython<HrOverview>('/overview');
     }
 
     getModelMetrics(): Observable<HrModelMetrics> {
-        return this.http.get<HrModelMetrics>(
-            `${this.apiUrl}/model-metrics`,
-        );
+        return this.getPython<HrModelMetrics>('/model-metrics');
     }
 
     getRisks(
@@ -67,8 +65,26 @@ export class HrAnalyticsService {
             );
         }
 
-        return this.http.get<HrRiskResponse>(
-            `${this.apiUrl}/risks`,
+        return this.getPython<HrRiskResponse>(
+            '/risks',
+            params,
+        );
+    }
+
+    private getPython<T>(
+        path: string,
+        params?: HttpParams,
+    ): Observable<T> {
+        if (!this.pythonBaseUrl) {
+            return throwError(
+                () => new Error(
+                    'Chưa cấu hình địa chỉ dịch vụ Python.',
+                ),
+            );
+        }
+
+        return this.http.get<T>(
+            `${this.pythonBaseUrl}/api/hr-analytics${path}`,
             { params },
         );
     }
