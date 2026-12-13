@@ -1,4 +1,5 @@
 export interface AiQuestionRequest {
+    conversationId: string;
     question: string;
 }
 

@@ -2,6 +2,8 @@ import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
+    ElementRef,
+    ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,12 +23,33 @@ export class AiChatComponent {
     message = '';
     loading = false;
     messages: AiChatMessage[] = [];
+    @ViewChild('chatBody')
+    private chatBody?: ElementRef<HTMLDivElement>;
 
+    private conversationId = crypto.randomUUID();
     constructor(
         private readonly aiService: AiChatService,
         private readonly changeDetectorRef: ChangeDetectorRef,
     ) { }
 
+    private scrollToBottom(): void {
+        requestAnimationFrame(() => {
+            const element = this.chatBody?.nativeElement;
+            if (element) {
+                element.scrollTop = element.scrollHeight;
+            }
+        });
+    }
+    newChat(): void {
+        if(this.loading)
+        {
+            return;
+        }
+        this.conversationId = crypto.randomUUID();
+        this.messages = [];
+        this.message = '';
+        this.changeDetectorRef.markForCheck();
+    }
     sendMessage(): void {
         const question = this.message.trim();
 
@@ -47,7 +70,7 @@ export class AiChatComponent {
         this.changeDetectorRef.markForCheck();
 
         this.aiService
-            .ask(question)
+            .ask(this.conversationId, question)
             .pipe(
                 finalize(() => {
                     this.loading = false;
@@ -80,6 +103,7 @@ export class AiChatComponent {
             },
         ];
         this.changeDetectorRef.markForCheck();
+        this.scrollToBottom();
     }
 
     private extractAnswer(response: AiResponse | string): string {
