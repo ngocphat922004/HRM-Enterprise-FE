@@ -255,6 +255,13 @@ export function canUserAccessPath(
         return canViewRewards(role);
     }
 
+    if (
+        path === '/hr-analytics' ||
+        path.startsWith('/hr-analytics/')
+    ) {
+        return canViewReports(role);
+    }
+
     if (path.startsWith('/reports')) {
         return canViewReports(role);
     }
@@ -381,7 +388,6 @@ export function canViewRewards(role: RoleKey | null): boolean {
         'employee',
     );
 }
-
 
 export function canViewAttendance(role: RoleKey | null): boolean {
     if (!role) {
