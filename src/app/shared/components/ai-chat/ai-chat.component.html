@@ -1,9 +1,18 @@
 <div class="ai-chat-container">
     <div class="ai-header">
         <div>Trợ lý HRM</div>
+
+        <button
+            type="button"
+            class="new-chat-btn"
+            (click)="newChat()"
+            [disabled]="loading"
+            title="Bắt đầu cuộc hội thoại mới">
+            + Chat mới
+        </button>
     </div>
 
-    <div class="ai-body" aria-live="polite">
+    <div class="ai-body" #chatBody aria-live="polite">
         @if (messages.length === 0 && !loading) {
         <div class="ai-empty-state">
             Hỏi trợ lý về thông tin nhân sự, chấm công, nghỉ phép hoặc lương.

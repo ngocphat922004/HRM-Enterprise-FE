@@ -16,8 +16,9 @@ export class AiChatService {
         private readonly http: HttpClient,
     ) { }
 
-    ask(question: string): Observable<AiResponse | string> {
+    ask(conversationId: string, question: string): Observable<AiResponse | string> {
         const body: AiQuestionRequest = {
+            conversationId,
             question,
         };
 
